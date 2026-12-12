@@ -1,13 +1,13 @@
 name: CI
 on:
-  - pull_request
+  - push
 
 jobs:
-  acceptance_tests:
+  unit_and_http:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php-versions: ['8.2', '8.3', '8.4', '8.5' ]
+        php-versions: ['8.3', '8.4', '8.5', '8.6' ]
     steps:
       - uses: actions/checkout@v6
       - name: Setup php
@@ -17,12 +17,20 @@ jobs:
           extensions: mbstring, intl
           ini-values: post_max_size=256M, max_execution_time=180
           coverage: xdebug
-          tools: php-cs-fixer, phpunit:${{ matrix.phpunit-versions }}
+          tools: php-cs-fixer
       - name: Validate composer.json
         run: composer validate
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction --no-suggest
       - name: PHPUnit
         run: php vendor/bin/phpunit
-      - name: Codeception
+      - name: Codeception (HTTP)
         run: php vendor/bin/codecept run
+      - name: Generate test certificate
+        run: >
+          openssl req -x509 -newkey rsa:2048 -nodes
+          -keyout tests/acceptance/_data/certificate-key.key
+          -out tests/acceptance/_data/certificate-cert.pem
+          -days 1 -subj "/CN=localhost"
+      - name: Codeception (HTTPS)
+        run: php vendor/bin/codecept -c codeception.https.yml run --env https

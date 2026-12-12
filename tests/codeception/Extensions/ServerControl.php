@@ -21,6 +21,7 @@ namespace Mcustiel\Codeception\Extensions;
 
 use Codeception\Event\SuiteEvent;
 use Codeception\Events;
+use RuntimeException;
 use Symfony\Component\Process\Process;
 
 class ServerControl extends \Codeception\Extension
@@ -31,13 +32,26 @@ class ServerControl extends \Codeception\Extension
     ];
     protected array $config = [
         'https' => false,
+        'readiness_timeout' => 10,
     ];
 
-    private Process $application;
+    private const SERVER_HOST = 'localhost';
+    private const SERVER_PORT = 8086;
+
+    private ?Process $application = null;
 
     public function suiteBefore(SuiteEvent $event)
     {
         $this->writeln('Starting Phiremock server');
+
+        if ($this->isPortOpen()) {
+            throw new RuntimeException(
+                sprintf(
+                    'Port %d is already in use; refusing to run tests against an unknown server.',
+                    self::SERVER_PORT
+                )
+            );
+        }
 
         $isWindows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
 
@@ -68,18 +82,77 @@ class ServerControl extends \Codeception\Extension
         $this->application = Process::fromShellCommandline(implode(' ', $commandLine));
         $this->writeln($this->application->getCommandLine());
         $this->application->start();
-        sleep(1);
+        $this->waitUntilReady();
     }
 
     public function suiteAfter()
     {
         $this->writeln('Stopping Phiremock server');
-        if (!$this->application->isRunning()) {
+        if ($this->application === null || !$this->application->isRunning()) {
             return;
         }
 
-        $signal = defined('SIGTERM') ? \SIGTERM : 15;
-        $this->application->stop(5, $signal);
+        $this->application->stop(5);
         $this->writeln('Phiremock is stopped');
+    }
+
+    private function waitUntilReady(): void
+    {
+        $deadline = microtime(true) + (float) $this->config['readiness_timeout'];
+
+        while (microtime(true) < $deadline) {
+            if (!$this->application->isRunning()) {
+                throw new RuntimeException(
+                    'Phiremock server exited before becoming ready.' . $this->readServerLog()
+                );
+            }
+
+            if ($this->isPortOpen()) {
+                return;
+            }
+
+            usleep(100000);
+        }
+
+        throw new RuntimeException(
+            sprintf(
+                'Phiremock server did not become ready on %s:%d within %s seconds.%s',
+                self::SERVER_HOST,
+                self::SERVER_PORT,
+                (string) $this->config['readiness_timeout'],
+                $this->readServerLog()
+            )
+        );
+    }
+
+    private function isPortOpen(): bool
+    {
+        $socket = @fsockopen(
+            self::SERVER_HOST,
+            self::SERVER_PORT,
+            $errorNumber,
+            $errorMessage,
+            0.2
+        );
+
+        if (!is_resource($socket)) {
+            return false;
+        }
+
+        fclose($socket);
+
+        return true;
+    }
+
+    private function readServerLog(): string
+    {
+        $logFile = codecept_log_dir('phiremock.log');
+        if (!is_file($logFile)) {
+            return '';
+        }
+
+        $log = (string) file_get_contents($logFile);
+
+        return PHP_EOL . '--- phiremock.log (tail) ---' . PHP_EOL . substr($log, -4000);
     }
 }
