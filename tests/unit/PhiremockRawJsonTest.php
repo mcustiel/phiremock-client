@@ -46,14 +46,15 @@ class PhiremockRawJsonTest extends TestCase
             Scheme::createHttp()
         );
 
-        $phiremock->createExpectationFromJson('{"version":"2","request":{}}');
+        $jsonBody = "{\n  \"version\": \"2\",\n  \"request\": {}\n}";
+        $phiremock->createExpectationFromJson($jsonBody);
 
         $this->assertCount(1, $stubClient->requests);
         $request = $stubClient->requests[0];
         $this->assertSame('POST', $request->getMethod());
         $this->assertSame('http://localhost:8086/__phiremock/expectations', (string) $request->getUri());
         $this->assertSame(['application/json'], $request->getHeader('Content-Type'));
-        $this->assertSame('{"version":"2","request":{}}', (string) $request->getBody());
+        $this->assertSame($jsonBody, (string) $request->getBody());
     }
 }
 
