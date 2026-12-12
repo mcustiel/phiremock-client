@@ -36,4 +36,15 @@ class ResetRequestCounterCest
         $this->_getPhiremockClient()->resetRequestsCounter();
         $I->assertSame(0, $this->_getPhiremockClient()->countExecutions(getRequest()));
     }
+
+    public function clearRequestsClearsStoredRequestsAndCounter(ApiTester $I)
+    {
+        $I->sendGet('/tomato');
+        $I->assertCount(1, $this->_getPhiremockClient()->listExecutions(getRequest()));
+
+        $this->_getPhiremockClient()->clearRequests();
+
+        $I->assertEmpty($this->_getPhiremockClient()->listExecutions(getRequest()));
+        $I->assertSame(0, $this->_getPhiremockClient()->countExecutions());
+    }
 }

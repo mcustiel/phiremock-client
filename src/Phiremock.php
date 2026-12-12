@@ -276,6 +276,15 @@ class Phiremock
     }
 
     /**
+     * Clears the stored requests and resets the requests counter to 0.
+     * @throws ClientExceptionInterface
+     */
+    public function clearRequests(): void
+    {
+        $this->resetRequestsCounter();
+    }
+
+    /**
      * Inits the fluent interface to create an expectation.
      *
      * @return ExpectationBuilder
