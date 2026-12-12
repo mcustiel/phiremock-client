@@ -30,13 +30,18 @@ class GuzzlePsr18Client implements ClientInterface
     /** @var GuzzleClient */
     private $client;
 
-    public function __construct(?GuzzleClient $client = null)
-    {
+    public function __construct(
+        ?GuzzleClient $client = null,
+        int $timeoutSeconds = 30,
+        int $connectTimeoutSeconds = 10
+    ) {
         $this->client = $client ?? new GuzzleClient(
             [
                 'http_errors'     => false,
                 'allow_redirects' => true,
                 'verify'          => false,
+                'timeout'         => $timeoutSeconds,
+                'connect_timeout' => $connectTimeoutSeconds,
             ]
         );
     }
