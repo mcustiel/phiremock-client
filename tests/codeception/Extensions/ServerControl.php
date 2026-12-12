@@ -32,10 +32,11 @@ class ServerControl extends \Codeception\Extension
     ];
     protected array $config = [
         'https' => false,
-        'host' => 'localhost',
-        'port' => 8086,
         'readiness_timeout' => 10,
     ];
+
+    private const SERVER_HOST = 'localhost';
+    private const SERVER_PORT = 8086;
 
     private Process $application;
 
@@ -47,7 +48,7 @@ class ServerControl extends \Codeception\Extension
             throw new RuntimeException(
                 sprintf(
                     'Port %d is already in use; refusing to run tests against an unknown server.',
-                    (int) $this->config['port']
+                    self::SERVER_PORT
                 )
             );
         }
@@ -117,8 +118,8 @@ class ServerControl extends \Codeception\Extension
         throw new RuntimeException(
             sprintf(
                 'Phiremock server did not become ready on %s:%d within %s seconds.%s',
-                (string) $this->config['host'],
-                (int) $this->config['port'],
+                self::SERVER_HOST,
+                self::SERVER_PORT,
                 (string) $this->config['readiness_timeout'],
                 $this->readServerLog()
             )
@@ -128,8 +129,8 @@ class ServerControl extends \Codeception\Extension
     private function isPortOpen(): bool
     {
         $socket = @fsockopen(
-            (string) $this->config['host'],
-            (int) $this->config['port'],
+            self::SERVER_HOST,
+            self::SERVER_PORT,
             $errorNumber,
             $errorMessage,
             0.2
