@@ -21,8 +21,6 @@ namespace Mcustiel\Codeception\Modules;
 
 use Codeception\Lib\ModuleContainer;
 use Codeception\Module;
-use Mcustiel\Phiremock\Client\Connection\Host;
-use Mcustiel\Phiremock\Client\Connection\Port;
 use Mcustiel\Phiremock\Client\Connection\Scheme;
 use Mcustiel\Phiremock\Client\Factory as ClientFactory;
 use Mcustiel\Phiremock\Client\Phiremock;
@@ -43,7 +41,7 @@ class PhiremockClient extends Module
     public function getPhiremockClient(): Phiremock
     {
         $factory = ClientFactory::createDefault();
-        return $factory->createPhiremockClient(new Host('localhost'), new Port(8086), $this->scheme);
+        return $factory->createPhiremockClient('localhost', 8086, $this->scheme->asString());
     }
 
     public function getPhiremockScheme(): string
