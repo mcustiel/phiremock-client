@@ -68,7 +68,17 @@ class PhiremockResponseValidationTest extends TestCase
         $phiremock = $this->createPhiremock(new TextResponse('{"unexpected":"shape"}', 200));
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('expected a JSON array of expectations');
+        $this->expectExceptionMessage('expected a JSON array');
+
+        $phiremock->listExpectations();
+    }
+
+    public function testListExpectationsRejectsAnEmptyObjectPayload(): void
+    {
+        $phiremock = $this->createPhiremock(new TextResponse('{}', 200));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('expected a JSON array');
 
         $phiremock->listExpectations();
     }

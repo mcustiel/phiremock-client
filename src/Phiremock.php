@@ -151,7 +151,7 @@ class Phiremock
 
         $this->ensureIsExpectedResponse(200, $response);
 
-        $arraysList = $this->decodeJsonResponse($response, 'list expectations');
+        $arraysList = $this->decodeJsonResponse($response, 'list expectations', true, true);
         if (!is_array($arraysList)) {
             throw new RuntimeException('Unexpected response while listing expectations: expected a JSON array of expectations');
         }
@@ -317,11 +317,30 @@ class Phiremock
     }
 
     /** @throws RuntimeException */
-    private function decodeJsonResponse(ResponseInterface $response, string $operation, bool $associative = true): mixed
-    {
+    private function decodeJsonResponse(
+        ResponseInterface $response,
+        string $operation,
+        bool $associative = true,
+        bool $requireArrayRoot = false
+    ): mixed {
         $body = $response->getBody()->__toString();
         try {
-            return json_decode($body, $associative, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+            if ($requireArrayRoot && !is_array($decoded)) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Invalid JSON response while trying to %s: expected a JSON array. Body: %s',
+                        $operation,
+                        substr($body, 0, 500)
+                    )
+                );
+            }
+
+            if ($associative) {
+                return json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            }
+
+            return $decoded;
         } catch (JsonException $exception) {
             throw new RuntimeException(
                 sprintf(
