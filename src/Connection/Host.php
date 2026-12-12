@@ -45,7 +45,7 @@ class Host
     {
         if (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false &&
             filter_var($host, FILTER_VALIDATE_IP) === false) {
-            throw new InvalidArgumentException(sprintf('Invalid host number: %d', $host));
+            throw new InvalidArgumentException(sprintf('Invalid host: %s', $host));
         }
     }
 }
