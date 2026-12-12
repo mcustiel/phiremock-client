@@ -29,6 +29,7 @@ use Mcustiel\Phiremock\Client\Utils\Respond;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\CaseInsensitiveEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Contains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Equals;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonContains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\RegExp;
 
@@ -92,6 +93,11 @@ function linkRequest(): ConditionsBuilder
     return A::linkRequest();
 }
 
+function queryRequest(): ConditionsBuilder
+{
+    return A::queryRequest();
+}
+
 // Matcher creators
 
 function isEqualTo($value): Equals
@@ -112,6 +118,11 @@ function matchesRegex(string $value): RegExp
 function isSameJsonAs($value): JsonEquals
 {
     return Is::sameJsonObjectAs($value);
+}
+
+function jsonContains($value): JsonContains
+{
+    return Is::containingJson($value);
 }
 
 function contains(string $value): Contains

@@ -24,6 +24,7 @@ use Mcustiel\Phiremock\Domain\Http\Header;
 use Mcustiel\Phiremock\Domain\Http\HeaderName;
 use Mcustiel\Phiremock\Domain\Http\HeadersCollection;
 use Mcustiel\Phiremock\Domain\Http\HeaderValue;
+use Mcustiel\Phiremock\Domain\Http\JsonBody;
 use Mcustiel\Phiremock\Domain\Http\StatusCode;
 use Mcustiel\Phiremock\Domain\HttpResponse;
 use Mcustiel\Phiremock\Domain\Response;
@@ -61,6 +62,13 @@ class HttpResponseBuilder extends ResponseBuilder
     public function andBinaryBody(string $body): HttpResponseBuilder
     {
         $this->body = new BinaryBody($body);
+
+        return $this;
+    }
+
+    public function andJsonBody(array|object $body): HttpResponseBuilder
+    {
+        $this->body = new JsonBody($body);
 
         return $this;
     }

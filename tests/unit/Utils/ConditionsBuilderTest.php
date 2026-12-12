@@ -128,4 +128,22 @@ class ConditionsBuilderTest extends TestCase
             ]
         ], $paths);
     }
+
+    public function testCreatesARequestExpectationWithJsonContains(): void
+    {
+        $this->builder = new ConditionsBuilder();
+        $this->builder->andBody(
+            Is::containingJson(['user' => ['roles' => ['admin' => true]]])
+        );
+
+        $result = $this->builder->build();
+        $body = $result->getRequestConditions()->getBody();
+
+        $this->assertInstanceOf(BodyCondition::class, $body);
+        $this->assertSame(MatchersEnum::JSON_CONTAINS, $body->getMatcher()->getName());
+        $this->assertSame(
+            ['user' => ['roles' => ['admin' => true]]],
+            json_decode($body->getValue()->asString(), true)
+        );
+    }
 }

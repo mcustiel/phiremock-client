@@ -19,6 +19,7 @@
 namespace Mcustiel\Phiremock\Client\Tests\Unit\Utils;
 
 use Mcustiel\Phiremock\Client\Utils\HttpResponseBuilder;
+use Mcustiel\Phiremock\Domain\Http\JsonBody;
 use Mcustiel\Phiremock\Domain\Http\StatusCode;
 use Mcustiel\Phiremock\Domain\HttpResponse;
 use PHPUnit\Framework\TestCase;
@@ -61,5 +62,18 @@ class HttpResponseBuilderTest extends TestCase
         $this->assertFalse($response->getHeaders()->isEmpty());
         $this->assertSame('Content-Type', $response->getHeaders()->current()->getName()->asString());
         $this->assertSame('text/plain', $response->getHeaders()->current()->getValue()->asString());
+    }
+
+    public function testCreatesAResponseWithJsonBody(): void
+    {
+        $this->builder = new HttpResponseBuilder(new StatusCode(200));
+        $this->builder->andJsonBody(['id' => 1, 'name' => 'potato']);
+
+        $response = $this->builder->build();
+
+        $this->assertInstanceOf(HttpResponse::class, $response);
+        $this->assertInstanceOf(JsonBody::class, $response->getBody());
+        $this->assertTrue($response->getBody()->isTextBody());
+        $this->assertSame('{"id":1,"name":"potato"}', $response->getBody()->asString());
     }
 }

@@ -182,8 +182,9 @@ Expectations are built with `Phiremock::on()` or the `on()` helper function and 
 | `Is::containing($value)` | `contains($value)` | Substring, case-sensitive. |
 | `Is::matching($pattern)` | `matchesRegex($pattern)` | PCRE regular expression. |
 | `Is::sameJsonObjectAs($value)` | `isSameJsonAs($value)` | Structural JSON equality. |
+| `Is::containingJson($value)` | `jsonContains($value)` | Request JSON contains the configured JSON. Extra keys and array elements are allowed. |
 
-`Is::sameJsonObjectAs()` and `isSameJsonAs()` accept either a JSON string or a PHP value that is encoded to JSON.
+`Is::sameJsonObjectAs()`, `isSameJsonAs()`, `Is::containingJson()` and `jsonContains()` accept either a JSON string or a PHP value that is encoded to JSON.
 
 #### Request shortcuts
 
@@ -200,6 +201,7 @@ Expectations are built with `Phiremock::on()` or the `on()` helper function and 
 | `A::optionsRequest()` | `optionsRequest()` |
 | `A::fetchRequest()` | `fetchRequest()` |
 | `A::linkRequest()` | `linkRequest()` |
+| `A::queryRequest()` | `queryRequest()` |
 
 `request()` creates an empty conditions builder. `getRequest($url)` and `deleteRequest($url)` also accept an optional URL. `onGetRequest($url)` and `onDeleteRequest($url)` return an `ExpectationBuilder` directly.
 
@@ -215,6 +217,20 @@ $phiremockClient->createExpectation(
         A::postRequest()
             ->andUrl(Is::equalTo('/api/users'))
             ->andJsonPath('user.id', Is::equalTo('123'))
+    )->thenRespond(201, 'Created')
+);
+```
+
+#### JSON containment
+
+Use `andBody(Is::containingJson(...))` or the `jsonContains()` helper to require the request JSON to contain the configured structure. Extra keys and array elements in the request are allowed; configured keys, values and container types must be present:
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(
+        A::postRequest()
+            ->andUrl(Is::equalTo('/api/users'))
+            ->andBody(jsonContains(['user' => ['roles' => ['admin' => true]]]))
     )->thenRespond(201, 'Created')
 );
 ```
@@ -238,6 +254,7 @@ HTTP responses are built with `Respond::withStatusCode()` or the `respond()` hel
 | Method | Effect |
 | --- | --- |
 | `andBody($body)` | Sets the response body. |
+| `andJsonBody($value)` | Sets a JSON response body. Arrays and objects are encoded to JSON. |
 | `andBinaryBody($body)` | Sets a binary response body. |
 | `andHeader($name, $value)` | Adds a response header. |
 | `andDelayInMillis($milliseconds)` | Delays the response. |
@@ -254,6 +271,21 @@ To proxy the request instead of returning a mocked response, use `Proxy::to()` o
 | `Proxy::to($url)` | `proxyTo($url)` | Forwards the request to the given URL. |
 
 Both HTTP and proxied responses support `andDelayInMillis()` and `andSetScenarioStateTo()`.
+
+#### JSON responses
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(getRequest('/api/users/1'))
+        ->then(
+            respond(200)
+                ->andJsonBody(['id' => 1, 'name' => 'potato'])
+                ->andHeader('Content-Type', 'application/json')
+        )
+);
+```
+
+Use `andBody()` when the response body is already encoded as a JSON string.
 
 #### Binary responses
 
