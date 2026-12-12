@@ -69,6 +69,44 @@ class PhiremockErrorResponseTest extends TestCase
         $this->assertSame([], $warnings);
     }
 
+    public function testServerErrorWithoutDetailsDoesNotEmitWarnings(): void
+    {
+        $phiremock = $this->createPhiremock(new TextResponse('{}', 500));
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $phiremock->reset();
+            $this->fail('Expected a RuntimeException');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('status 500', $exception->getMessage());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+    }
+
+    public function testServerErrorBoundsRenderedDetails(): void
+    {
+        $details = str_repeat('x', 10000);
+        $phiremock = $this->createPhiremock(
+            new TextResponse((string) json_encode(['details' => $details]), 500)
+        );
+
+        try {
+            $phiremock->reset();
+            $this->fail('Expected a RuntimeException');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('status 500', $exception->getMessage());
+            $this->assertLessThan(1500, strlen($exception->getMessage()));
+        }
+    }
+
     public function testServerErrorWithScalarJsonBodyThrowsRuntimeException(): void
     {
         $phiremock = $this->createPhiremock(new TextResponse('"oops"', 500));
