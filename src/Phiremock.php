@@ -18,6 +18,7 @@
 
 namespace Mcustiel\Phiremock\Client;
 
+use JsonException;
 use Laminas\Diactoros\Request as PsrRequest;
 use Laminas\Diactoros\Uri;
 use Mcustiel\Phiremock\Client\Connection\Host;
@@ -149,10 +150,16 @@ class Phiremock
 
         $this->ensureIsExpectedResponse(200, $response);
 
-        $arraysList = json_decode($response->getBody()->__toString(), true);
+        $arraysList = $this->decodeJsonResponse($response, 'list expectations', true, true);
+        if (!is_array($arraysList)) {
+            throw new RuntimeException('Unexpected response while listing expectations: expected a JSON array of expectations');
+        }
         $expectationsList = [];
 
         foreach ($arraysList as $expectationArray) {
+            if (!is_array($expectationArray)) {
+                throw new RuntimeException('Unexpected response while listing expectations: expected a JSON array of expectations');
+            }
             $expectationsList[] = $this->arrayToExpectationConverter
                 ->convert($expectationArray);
         }
@@ -188,7 +195,11 @@ class Phiremock
         $response = $this->connection->sendRequest($request);
 
         $this->ensureIsExpectedResponse(200, $response);
-        $json = json_decode($response->getBody()->__toString());
+        $json = $this->decodeJsonResponse($response, 'count executions', false);
+
+        if (!is_object($json) || !property_exists($json, 'count') || !is_int($json->count)) {
+            throw new RuntimeException('Unexpected response while counting executions: expected an integer "count" value');
+        }
 
         return $json->count;
     }
@@ -220,7 +231,11 @@ class Phiremock
 
         $response = $this->connection->sendRequest($request);
         $this->ensureIsExpectedResponse(200, $response);
-        return json_decode($response->getBody()->__toString());
+        $executions = $this->decodeJsonResponse($response, 'list executions', false);
+        if (!is_array($executions)) {
+            throw new RuntimeException('Unexpected response while listing executions: expected a JSON array');
+        }
+        return $executions;
     }
 
     /**
@@ -314,6 +329,44 @@ class Phiremock
         }
 
         return $json;
+    }
+
+    private function decodeJsonResponse(
+        ResponseInterface $response,
+        string $operation,
+        bool $associative = true,
+        bool $requireArrayRoot = false
+    ): mixed {
+        $body = $response->getBody()->__toString();
+        try {
+            $decoded = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+            if ($requireArrayRoot && !is_array($decoded)) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Invalid JSON response while trying to %s: expected a JSON array. Body: %s',
+                        $operation,
+                        substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                    )
+                );
+            }
+
+            if ($associative) {
+                return json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            }
+
+            return $decoded;
+        } catch (JsonException $exception) {
+            throw new RuntimeException(
+                sprintf(
+                    'Invalid JSON response while trying to %s: %s. Body: %s',
+                    $operation,
+                    $exception->getMessage(),
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                ),
+                0,
+                $exception
+            );
+        }
     }
 
     /** @throws RuntimeException */
