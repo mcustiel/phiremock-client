@@ -92,10 +92,7 @@ class Phiremock
      */
     public function createExpectation(Expectation $expectation): void
     {
-        $body = @json_encode($this->expectationToArrayConverter->convert($expectation));
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new RuntimeException('Error generating json body for request: ' . json_last_error_msg());
-        }
+        $body = $this->encodeJson($this->expectationToArrayConverter->convert($expectation));
         $this->createExpectationFromJson($body);
     }
 
@@ -178,7 +175,7 @@ class Phiremock
                 null,
                 new Version('2')
             );
-            $jsonBody = json_encode($this->expectationToArrayConverter->convert($expectation));
+            $jsonBody = $this->encodeJson($this->expectationToArrayConverter->convert($expectation));
             $request = $request->withBody(
                 new StringStream(
                     $jsonBody
@@ -214,7 +211,7 @@ class Phiremock
             );
             $request = $request->withBody(
                 new StringStream(
-                    json_encode($this->expectationToArrayConverter->convert($expectation))
+                    $this->encodeJson($this->expectationToArrayConverter->convert($expectation))
                 )
             );
         }
@@ -241,7 +238,7 @@ class Phiremock
             ->withHeader('Content-Type', 'application/json')
             ->withBody(
                 new StringStream(
-                    json_encode(
+                    $this->encodeJson(
                         $this->scenarioStateInfoToArrayConverter->convert($scenarioStateInfo)
                     )
                 )
@@ -295,10 +292,26 @@ class Phiremock
 
     private function createBaseUri(): Uri
     {
+        $host = $this->host->asString();
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            $host = '[' . $host . ']';
+        }
+
         return (new Uri())
             ->withScheme($this->scheme->asString())
-            ->withHost($this->host->asString())
+            ->withHost($host)
             ->withPort($this->port->asInt());
+    }
+
+    /** @throws RuntimeException */
+    private function encodeJson(mixed $data): string
+    {
+        $json = json_encode($data);
+        if ($json === false) {
+            throw new RuntimeException('Error generating json body for request: ' . json_last_error_msg());
+        }
+
+        return $json;
     }
 
     /** @throws RuntimeException */
