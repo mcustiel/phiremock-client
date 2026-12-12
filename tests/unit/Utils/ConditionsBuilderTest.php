@@ -30,6 +30,7 @@ use Mcustiel\Phiremock\Domain\Condition\MatchersEnum;
 use Mcustiel\Phiremock\Domain\Conditions as RequestConditions;
 use Mcustiel\Phiremock\Domain\Http\MethodsEnum;
 use Mcustiel\Phiremock\Domain\Options\ScenarioName;
+use Mcustiel\Phiremock\Domain\Options\ScenarioState;
 use PHPUnit\Framework\TestCase;
 
 class ConditionsBuilderTest extends TestCase
@@ -73,6 +74,12 @@ class ConditionsBuilderTest extends TestCase
         $this->assertInstanceof(UrlCondition::class, $request->getUrl());
         $this->assertSame(MatchersEnum::EQUAL_TO, $request->getUrl()->getMatcher()->getName());
         $this->assertSame('/potato', $request->getUrl()->getValue()->asString());
+        $this->assertFalse($request->getHeaders()->isEmpty());
+        $this->assertSame('Content-Type', $request->getHeaders()->key()->asString());
+        $this->assertSame(MatchersEnum::SAME_STRING, $request->getHeaders()->current()->getMatcher()->getName());
+        $this->assertSame('text/plain', $request->getHeaders()->current()->getValue()->get());
+        $this->assertInstanceOf(ScenarioState::class, $request->getScenarioState());
+        $this->assertSame('tomatoScenarioState', $request->getScenarioState()->asString());
         $this->assertInstanceOf(ScenarioName::class, $result->getScenarioName());
         $this->assertSame('potatoScenarioName', $result->getScenarioName()->asString());
     }

@@ -17,17 +17,15 @@
  * along with Phiremock.  If not, see <http://www.gnu.org/licenses/>.
  */
  -->
-<phpunit bootstrap="./tests/bootstrap.php" colors="true"
-	convertErrorsToExceptions="true" convertNoticesToExceptions="false"
-	convertWarningsToExceptions="false">
+<phpunit bootstrap="./tests/bootstrap.php" colors="true">
 	<testsuite name="UnitTests">
 		<directory>./tests/unit</directory>
 	</testsuite>
-	<filter>
-		<whitelist addUncoveredFilesFromWhitelist="true">
+	<source>
+		<include>
 			<directory suffix=".php">./src</directory>
-		</whitelist>
-	</filter>
+		</include>
+	</source>
 	<php>
 		<ini name="display_startup_errors" value="1" />
 		<ini name="display_errors" value="1" />

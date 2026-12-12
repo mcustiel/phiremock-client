@@ -42,7 +42,7 @@ function request(): ConditionsBuilder
 function getRequest(?string $url = null): ConditionsBuilder
 {
     $builder = A::getRequest();
-    if ($url) {
+    if ($url !== null) {
         $builder->andUrl(isEqualTo($url));
     }
     return $builder;
@@ -61,7 +61,7 @@ function putRequest(): ConditionsBuilder
 function deleteRequest(?string $url = null): ConditionsBuilder
 {
     $builder = A::deleteRequest();
-    if ($url) {
+    if ($url !== null) {
         $builder->andUrl(isEqualTo($url));
     }
     return $builder;
