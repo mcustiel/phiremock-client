@@ -30,7 +30,14 @@ This project is published on Packagist. Add it as a development dependency in yo
 
 Phiremock Client uses Guzzle HTTP Client by default. If you need a different client, provide a PSR-18-compatible implementation through the factory as described below.
 
-**Note:** If version 3.0 is not yet available on Packagist, require the development branch instead: `"mcustiel/phiremock-client": "dev-master"`.
+**Note:** If version 3.0 is not yet available on Packagist, require the development branch and explicitly allow the alpha Phiremock Common release in your root requirements:
+
+```json
+    "require-dev": {
+        "mcustiel/phiremock-client": "dev-master",
+        "mcustiel/phiremock-common": "^3.0.0-alpha1"
+    }
+```
 
 ### Overwriting the factory class
 
