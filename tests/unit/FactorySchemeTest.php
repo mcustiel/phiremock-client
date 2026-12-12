@@ -20,8 +20,6 @@
 namespace Mcustiel\Phiremock\Client\Tests\Unit;
 
 use Laminas\Diactoros\Response\TextResponse;
-use Mcustiel\Phiremock\Client\Connection\Host;
-use Mcustiel\Phiremock\Client\Connection\Port;
 use Mcustiel\Phiremock\Client\Factory as ClientFactory;
 use Mcustiel\Phiremock\Factory as CommonFactory;
 use PHPUnit\Framework\TestCase;
@@ -36,12 +34,27 @@ class FactorySchemeTest extends TestCase
         $stubClient = new SchemeCapturingStubClient();
         $factory = new SchemeCapturingClientFactory($stubClient);
 
-        $phiremock = $factory->createPhiremockClient(new Host('localhost'), new Port(8086));
+        $phiremock = $factory->createPhiremockClient('localhost', 8086);
         $phiremock->reset();
 
         $uri = $stubClient->requests[0]->getUri();
         $this->assertSame('http', $uri->getScheme());
+        $this->assertSame('localhost', $uri->getHost());
         $this->assertSame(8086, $uri->getPort());
+    }
+
+    public function testExplicitSchemeIsUsed(): void
+    {
+        $stubClient = new SchemeCapturingStubClient();
+        $factory = new SchemeCapturingClientFactory($stubClient);
+
+        $phiremock = $factory->createPhiremockClient('phiremock.test', 8443, 'https');
+        $phiremock->reset();
+
+        $uri = $stubClient->requests[0]->getUri();
+        $this->assertSame('https', $uri->getScheme());
+        $this->assertSame('phiremock.test', $uri->getHost());
+        $this->assertSame(8443, $uri->getPort());
     }
 
     public function testSecureFactoryUsesHttpsScheme(): void
@@ -49,7 +62,7 @@ class FactorySchemeTest extends TestCase
         $stubClient = new SchemeCapturingStubClient();
         $factory = new SchemeCapturingClientFactory($stubClient);
 
-        $phiremock = $factory->createSecurePhiremockClient(new Host('localhost'), new Port(8443));
+        $phiremock = $factory->createSecurePhiremockClient('localhost', 8443);
         $phiremock->reset();
 
         $uri = $stubClient->requests[0]->getUri();

@@ -52,11 +52,9 @@ Create the Client Facade by requesting it from the factory object:
 
 ```php
 <?php
-use Mcustiel\Phiremock\Client\Connection\Host;
-use Mcustiel\Phiremock\Client\Connection\Port;
 use Mcustiel\Phiremock\Client\Factory;
 
-$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port(8080));
+$phiremockClient = Factory::createDefault()->createPhiremockClient('my.phiremock.host', 8080);
 ```
 
 Now you can use `$phiremockClient` to access all the configuration options of Phiremock Server. 
@@ -69,13 +67,12 @@ If phiremock-server is listening for https connections. You can pass the scheme 
 
 ```php
 <?php
-use Mcustiel\Phiremock\Client\Connection\Host;
-use Mcustiel\Phiremock\Client\Connection\Port;
-use Mcustiel\Phiremock\Client\Connection\Scheme;
 use Mcustiel\Phiremock\Client\Factory;
 
-$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port(8443), Scheme::createHttps());
+$phiremockClient = Factory::createDefault()->createPhiremockClient('my.phiremock.host', 8443, 'https');
 ```
+
+For convenience, `createSecurePhiremockClient('my.phiremock.host', 8443)` is equivalent to passing `'https'` as the scheme.
 
 ### Expectation creation
 
