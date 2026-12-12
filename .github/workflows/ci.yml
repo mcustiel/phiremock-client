@@ -22,8 +22,6 @@ jobs:
         run: composer validate
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction --no-suggest
-      - name: Coding standards
-        run: php-cs-fixer fix --dry-run --diff --using-cache=no
       - name: PHPUnit
         run: php vendor/bin/phpunit
       - name: Codeception (HTTP)
@@ -36,3 +34,15 @@ jobs:
           -days 1 -subj "/CN=localhost"
       - name: Codeception (HTTPS)
         run: php vendor/bin/codecept -c codeception.https.yml run --env https
+
+  coding_standards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup php
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Coding standards
+        run: php-cs-fixer fix --dry-run --diff --using-cache=no
