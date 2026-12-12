@@ -66,4 +66,9 @@ class A
     {
         return ConditionsBuilder::create(MethodsEnum::LINK);
     }
+
+    public static function queryRequest(): ConditionsBuilder
+    {
+        return ConditionsBuilder::create(MethodsEnum::QUERY);
+    }
 }

@@ -72,7 +72,7 @@ class Factory
     public function createRemoteConnection(): ClientInterface
     {
         if (!class_exists('\GuzzleHttp\Client', true)) {
-            throw new Exception('A default http client implementation is needed. ' . 'Please extend the factory to return a PSR18-compatible HttpClient or install Guzzle Http Client v6');
+            throw new Exception('A default HTTP client implementation is needed. ' . 'Please extend the factory to return a PSR-18-compatible client or install Guzzle HTTP Client v8');
         }
         return new GuzzlePsr18Client();
     }

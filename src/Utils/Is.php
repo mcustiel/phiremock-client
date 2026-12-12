@@ -21,6 +21,7 @@ namespace Mcustiel\Phiremock\Client\Utils;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\CaseInsensitiveEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Contains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Equals;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonContains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\MatcherFactory;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\RegExp;
@@ -49,10 +50,20 @@ class Is
 
     public static function sameJsonObjectAs($value): JsonEquals
     {
+        return MatcherFactory::jsonEquals(self::encodeJsonValue($value));
+    }
+
+    public static function containingJson($value): JsonContains
+    {
+        return MatcherFactory::jsonContains(self::encodeJsonValue($value));
+    }
+
+    private static function encodeJsonValue($value): string
+    {
         if (is_string($value)) {
-            return MatcherFactory::jsonEquals($value);
+            return $value;
         }
 
-        return MatcherFactory::jsonEquals(json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PRESERVE_ZERO_FRACTION));
+        return json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PRESERVE_ZERO_FRACTION);
     }
 }

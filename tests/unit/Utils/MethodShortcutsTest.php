@@ -26,6 +26,7 @@ use Mcustiel\Phiremock\Client\Utils\Is;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\CaseInsensitiveEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Contains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\Equals;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonContains;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonEquals;
 use Mcustiel\Phiremock\Domain\Condition\Matchers\RegExp;
 use Mcustiel\Phiremock\Domain\Http\MethodsEnum;
@@ -37,6 +38,7 @@ use function Mcustiel\Phiremock\Client\headRequest;
 use function Mcustiel\Phiremock\Client\isEqualTo;
 use function Mcustiel\Phiremock\Client\isSameJsonAs;
 use function Mcustiel\Phiremock\Client\isSameStringAs;
+use function Mcustiel\Phiremock\Client\jsonContains;
 use function Mcustiel\Phiremock\Client\linkRequest;
 use function Mcustiel\Phiremock\Client\matchesRegex;
 use function Mcustiel\Phiremock\Client\onDeleteRequest;
@@ -45,6 +47,7 @@ use function Mcustiel\Phiremock\Client\optionsRequest;
 use function Mcustiel\Phiremock\Client\patchRequest;
 use function Mcustiel\Phiremock\Client\postRequest;
 use function Mcustiel\Phiremock\Client\putRequest;
+use function Mcustiel\Phiremock\Client\queryRequest;
 use function Mcustiel\Phiremock\Client\request;
 
 class MethodShortcutsTest extends TestCase
@@ -61,6 +64,7 @@ class MethodShortcutsTest extends TestCase
             MethodsEnum::OPTIONS => A::optionsRequest(),
             MethodsEnum::FETCH => A::fetchRequest(),
             MethodsEnum::LINK => A::linkRequest(),
+            MethodsEnum::QUERY => A::queryRequest(),
         ];
 
         foreach ($shortcuts as $expectedMethod => $shortcut) {
@@ -83,6 +87,7 @@ class MethodShortcutsTest extends TestCase
             MethodsEnum::OPTIONS => optionsRequest(),
             MethodsEnum::FETCH => \Mcustiel\Phiremock\Client\fetchRequest(),
             MethodsEnum::LINK => linkRequest(),
+            MethodsEnum::QUERY => queryRequest(),
         ];
 
         foreach ($shortcuts as $expectedMethod => $shortcut) {
@@ -149,12 +154,29 @@ class MethodShortcutsTest extends TestCase
         $this->assertInstanceOf(CaseInsensitiveEquals::class, Is::sameStringAs('potato'));
         $this->assertInstanceOf(Contains::class, Is::containing('potato'));
         $this->assertInstanceOf(JsonEquals::class, Is::sameJsonObjectAs(['potato' => true]));
+        $this->assertInstanceOf(JsonContains::class, Is::containingJson(['potato' => true]));
 
         $this->assertInstanceOf(Equals::class, isEqualTo('potato'));
         $this->assertInstanceOf(RegExp::class, matchesRegex('/potato/'));
         $this->assertInstanceOf(CaseInsensitiveEquals::class, isSameStringAs('potato'));
         $this->assertInstanceOf(Contains::class, contains('potato'));
         $this->assertInstanceOf(JsonEquals::class, isSameJsonAs(['potato' => true]));
+        $this->assertInstanceOf(JsonContains::class, jsonContains(['potato' => true]));
+    }
+
+    public function testJsonContainsMatchersKeepTheConfiguredJson(): void
+    {
+        $arrayMatcher = Is::containingJson(['potato' => true]);
+        $stringMatcher = jsonContains('{"potato":true}');
+
+        $this->assertSame(
+            ['potato' => true],
+            json_decode($arrayMatcher->getCheckValue()->asString(), true)
+        );
+        $this->assertSame(
+            ['potato' => true],
+            json_decode($stringMatcher->getCheckValue()->asString(), true)
+        );
     }
 
     public function testConditionsBuilderCreateKeepsTheSuppliedMethodAndUrl(): void

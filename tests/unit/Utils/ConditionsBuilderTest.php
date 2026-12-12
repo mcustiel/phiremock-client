@@ -84,7 +84,7 @@ class ConditionsBuilderTest extends TestCase
         $this->assertSame('potatoScenarioName', $result->getScenarioName()->asString());
     }
 
-    public function testCreatesARequestExpectationWithJsonPath(): void 
+    public function testCreatesARequestExpectationWithJsonPath(): void
     {
         $this->builder = new ConditionsBuilder();
         $this->builder
@@ -112,8 +112,8 @@ class ConditionsBuilderTest extends TestCase
             $count++;
         }
 
-        $this->assertEquals(3, $count);
-        $this->assertEquals([
+        $this->assertSame(3, $count);
+        $this->assertSame([
             'user.id' => [
                 'matcher' => MatchersEnum::EQUAL_TO,
                 'value' => '123'
@@ -127,5 +127,23 @@ class ConditionsBuilderTest extends TestCase
                 'value' => 'admin'
             ]
         ], $paths);
+    }
+
+    public function testCreatesARequestExpectationWithJsonContains(): void
+    {
+        $this->builder = new ConditionsBuilder();
+        $this->builder->andBody(
+            Is::containingJson(['user' => ['roles' => ['admin' => true]]])
+        );
+
+        $result = $this->builder->build();
+        $body = $result->getRequestConditions()->getBody();
+
+        $this->assertInstanceOf(BodyCondition::class, $body);
+        $this->assertSame(MatchersEnum::JSON_CONTAINS, $body->getMatcher()->getName());
+        $this->assertSame(
+            ['user' => ['roles' => ['admin' => true]]],
+            json_decode($body->getValue()->asString(), true)
+        );
     }
 }

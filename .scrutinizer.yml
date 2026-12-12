@@ -8,7 +8,7 @@ build:
     mysql: false
     redis: false
   nodes:
-    php82:
+    php83:
       environment:
         php:
-          version: 8.2
+          version: 8.3

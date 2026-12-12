@@ -36,6 +36,7 @@ use Mcustiel\Phiremock\Domain\Http\MethodsEnum;
 use Mcustiel\Phiremock\Client\Utils\ConditionsBuilder;
 use function Mcustiel\Phiremock\Client\postRequest;
 use function Mcustiel\Phiremock\Client\isSameJsonAs;
+use function Mcustiel\Phiremock\Client\jsonContains;
 
 class ExpectationCreationCest
 {
@@ -118,6 +119,72 @@ class ExpectationCreationCest
         $I->seeResponseCodeIs(418);
     }
 
+    public function createsExpectationUsingJsonContains(\ApiTester $I)
+    {
+        $this->_getPhiremockClient()->createExpectation(
+            Phiremock::on(
+                postRequest()
+                    ->andUrl(isEqualTo('/some/path'))
+                    ->andBody(jsonContains(['user' => ['roles' => ['admin' => true]]]))
+            )->thenRespond(418, 'Is the answer to the Ultimate Question of Life, The Universe, and Everything')
+        );
+
+        $expectations = $this->_getPhiremockClient()->listExpectations();
+        $I->assertCount(1, $expectations);
+        $expectation = $expectations[0];
+
+        $I->assertTrue($expectation->getRequest()->hasBody());
+        $I->assertSame(
+            MatchersEnum::JSON_CONTAINS,
+            $expectation->getRequest()->getBody()->getMatcher()->getName()
+        );
+        $I->assertSame(
+            ['user' => ['roles' => ['admin' => true]]],
+            json_decode($expectation->getRequest()->getBody()->getValue()->asString(), true)
+        );
+
+        $I->sendPost('/some/path', json_encode([
+            'user' => [
+                'id' => '123',
+                'roles' => ['admin' => true, 'editor' => true],
+            ],
+        ]));
+        $I->seeResponseCodeIs(418);
+        $I->seeResponseEquals('Is the answer to the Ultimate Question of Life, The Universe, and Everything');
+
+        $I->sendPost('/some/path', json_encode([
+            'user' => [
+                'id' => '123',
+                'roles' => ['editor' => true],
+            ],
+        ]));
+        $I->seeResponseCodeIs(404);
+    }
+
+    public function createsExpectationWithJsonBody(\ApiTester $I)
+    {
+        $this->_getPhiremockClient()->createExpectation(
+            Phiremock::on(getRequest('/api/users/1'))
+                ->then(
+                    Respond::withStatusCode(200)
+                        ->andJsonBody(['id' => 1, 'name' => 'potato'])
+                        ->andHeader('Content-Type', 'application/json')
+                )
+        );
+
+        $expectations = $this->_getPhiremockClient()->listExpectations();
+        $I->assertCount(1, $expectations);
+        $expectation = $expectations[0];
+        $I->assertSame(
+            '{"id":1,"name":"potato"}',
+            $expectation->getResponse()->getBody()->asString()
+        );
+
+        $I->sendGET('/api/users/1');
+        $I->seeResponseCodeIs(200);
+        $I->seeResponseEquals('{"id":1,"name":"potato"}');
+    }
+
     public function createsCatchAllExpectation(\ApiTester $I)
     {
         $this->_getPhiremockClient()->createExpectation(
@@ -181,10 +248,10 @@ class ExpectationCreationCest
         $expectations = $this->_getPhiremockClient()->listExpectations();
         $I->assertCount(1, $expectations);
         $expectation = $expectations[0];
-        
+
         $I->assertSame('2', $expectation->getVersion()->asString());
         $I->assertTrue($expectation->getRequest()->hasJsonPath());
-        
+
         $jsonPaths = $expectation->getRequest()->getJsonPath();
         $I->assertCount(3, $jsonPaths);
 
@@ -262,7 +329,7 @@ class ExpectationCreationCest
         if ($expectation->getRequest()->hasJsonPath()) {
             $jsonPaths = $expectation->getRequest()->getJsonPath();
             $jsonPathArray = iterator_to_array($jsonPaths);
-            
+
             foreach ($jsonPathArray as $pathName => $pathCondition) {
                 // Проверяем что путь и значение соответствуют ожидаемым
                 if ($pathName->asString() === 'user.id') {

@@ -100,7 +100,7 @@ class ServerControl extends \Codeception\Extension
     {
         $deadline = microtime(true) + (float) $this->config['readiness_timeout'];
 
-        while (microtime(true) < $deadline) {
+        while ($deadline > microtime(true)) {
             if (!$this->application->isRunning()) {
                 throw new RuntimeException(
                     'Phiremock server exited before becoming ready.' . $this->readServerLog()
