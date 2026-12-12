@@ -15,17 +15,17 @@ This project is published in packagist, so you just need to add it as a dependen
 
 ```json
     "require-dev": {
-        "mcustiel/phiremock-client": "^1.0",
-        "guzzlehttp/guzzle": "^6.0"
+        "mcustiel/phiremock-client": "^2.0",
+        "guzzlehttp/guzzle": "^7.0"
     }
 ```
-Phiremock Client requires guzzle client v6 to work. This dependency can be avoided and you can choose any psr18-compatible http client and overwrite Phiremock Client's factory to provide it.
+Phiremock Client requires guzzle client v7 to work. This dependency can be avoided and you can choose any psr18-compatible http client and overwrite Phiremock Client's factory to provide it.
 
 
 ### Overwriting the factory class
 
-If guzzle client v6 is provided as a dependency no extra configuration is needed. If you want to use a different http client you need to provide it to phiremock server as a psr18-compatible client.
-For instance, if you want to use guzzle client v7 you need to extend phiremock server's factory class:
+If guzzle client v7 is provided as a dependency no extra configuration is needed. If you want to use a different http client you need to provide it to phiremock client as a psr18-compatible client.
+For instance, if you want to use a different client you need to extend phiremock client's factory class:
 
 ```php
 <?php
@@ -54,8 +54,9 @@ Create the Client Facade by requesting it from the factory object:
 <?php
 use Mcustiel\Phiremock\Client\Connection\Host;
 use Mcustiel\Phiremock\Client\Connection\Port;
+use Mcustiel\Phiremock\Client\Factory;
 
-$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port('8080'));
+$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port(8080));
 ```
 
 Now you can use `$phiremockClient` to access all the configuration options of Phiremock Server. 
@@ -71,8 +72,9 @@ If phiremock-server is listening for https connections. You can pass the scheme 
 use Mcustiel\Phiremock\Client\Connection\Host;
 use Mcustiel\Phiremock\Client\Connection\Port;
 use Mcustiel\Phiremock\Client\Connection\Scheme;
+use Mcustiel\Phiremock\Client\Factory;
 
-$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port('8443'), Scheme::createHttps());
+$phiremockClient = Factory::createDefault()->createPhiremockClient(new Host('my.phiremock.host'), new Port(8443), Scheme::createHttps());
 ```
 
 ### Expectation creation
@@ -148,7 +150,7 @@ $phiremockClient->clearExpectations();
 ```
 
 ### List requests received by Phiremock
-Use this method to get a list of Psr-compatible Requests received by Phiremock Server.
+Use this method to get a list of decoded request objects (stdClass instances) received by Phiremock Server.
 
 Lists all requests:
 
@@ -161,7 +163,7 @@ Lists requests matching condition:
 
 ```php
 <?php
-$phiremockClient->listExecutions(getRequest()->andUrl(isEqualTo('/test'));
+$phiremockClient->listExecutions(getRequest()->andUrl(isEqualTo('/test')));
 ```
 
 **Note:** Phiremock's API request are excluded from this list.
@@ -180,7 +182,7 @@ Count requests matching condition:
 
 ```php
 <?php
-$phiremockClient->countExecutions(getRequest()->andUrl(isEqualTo('/test'));
+$phiremockClient->countExecutions(getRequest()->andUrl(isEqualTo('/test')));
 ```
 
 **Note:** Phiremock's API request are excluded from this list.

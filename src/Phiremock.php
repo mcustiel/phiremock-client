@@ -292,9 +292,14 @@ class Phiremock
 
     private function createBaseUri(): Uri
     {
+        $host = $this->host->asString();
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            $host = '[' . $host . ']';
+        }
+
         return (new Uri())
             ->withScheme($this->scheme->asString())
-            ->withHost($this->host->asString())
+            ->withHost($host)
             ->withPort($this->port->asInt());
     }
 
