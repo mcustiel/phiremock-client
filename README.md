@@ -182,8 +182,9 @@ Expectations are built with `Phiremock::on()` or the `on()` helper function and 
 | `Is::containing($value)` | `contains($value)` | Substring, case-sensitive. |
 | `Is::matching($pattern)` | `matchesRegex($pattern)` | PCRE regular expression. |
 | `Is::sameJsonObjectAs($value)` | `isSameJsonAs($value)` | Structural JSON equality. |
+| `Is::containingJson($value)` | `jsonContains($value)` | Request JSON contains the configured JSON. Extra keys and array elements are allowed. |
 
-`Is::sameJsonObjectAs()` and `isSameJsonAs()` accept either a JSON string or a PHP value that is encoded to JSON.
+`Is::sameJsonObjectAs()`, `isSameJsonAs()`, `Is::containingJson()` and `jsonContains()` accept either a JSON string or a PHP value that is encoded to JSON.
 
 #### Request shortcuts
 
@@ -215,6 +216,20 @@ $phiremockClient->createExpectation(
         A::postRequest()
             ->andUrl(Is::equalTo('/api/users'))
             ->andJsonPath('user.id', Is::equalTo('123'))
+    )->thenRespond(201, 'Created')
+);
+```
+
+#### JSON containment
+
+Use `andBody(Is::containingJson(...))` or the `jsonContains()` helper to require the request JSON to contain the configured structure. Extra keys and array elements in the request are allowed; configured keys, values and container types must be present:
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(
+        A::postRequest()
+            ->andUrl(Is::equalTo('/api/users'))
+            ->andBody(jsonContains(['user' => ['roles' => ['admin' => true]]]))
     )->thenRespond(201, 'Created')
 );
 ```
