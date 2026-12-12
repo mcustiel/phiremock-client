@@ -38,7 +38,7 @@ class ServerControl extends \Codeception\Extension
     private const SERVER_HOST = 'localhost';
     private const SERVER_PORT = 8086;
 
-    private Process $application;
+    private ?Process $application = null;
 
     public function suiteBefore(SuiteEvent $event)
     {
@@ -88,12 +88,11 @@ class ServerControl extends \Codeception\Extension
     public function suiteAfter()
     {
         $this->writeln('Stopping Phiremock server');
-        if (!$this->application->isRunning()) {
+        if ($this->application === null || !$this->application->isRunning()) {
             return;
         }
 
-        $signal = defined('SIGTERM') ? \SIGTERM : 15;
-        $this->application->stop(5, $signal);
+        $this->application->stop(5);
         $this->writeln('Phiremock is stopped');
     }
 
