@@ -93,6 +93,11 @@ function linkRequest(): ConditionsBuilder
     return A::linkRequest();
 }
 
+function queryRequest(): ConditionsBuilder
+{
+    return A::queryRequest();
+}
+
 // Matcher creators
 
 function isEqualTo($value): Equals

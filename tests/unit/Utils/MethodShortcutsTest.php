@@ -47,6 +47,7 @@ use function Mcustiel\Phiremock\Client\optionsRequest;
 use function Mcustiel\Phiremock\Client\patchRequest;
 use function Mcustiel\Phiremock\Client\postRequest;
 use function Mcustiel\Phiremock\Client\putRequest;
+use function Mcustiel\Phiremock\Client\queryRequest;
 use function Mcustiel\Phiremock\Client\request;
 
 class MethodShortcutsTest extends TestCase
@@ -63,6 +64,7 @@ class MethodShortcutsTest extends TestCase
             MethodsEnum::OPTIONS => A::optionsRequest(),
             MethodsEnum::FETCH => A::fetchRequest(),
             MethodsEnum::LINK => A::linkRequest(),
+            MethodsEnum::QUERY => A::queryRequest(),
         ];
 
         foreach ($shortcuts as $expectedMethod => $shortcut) {
@@ -85,6 +87,7 @@ class MethodShortcutsTest extends TestCase
             MethodsEnum::OPTIONS => optionsRequest(),
             MethodsEnum::FETCH => \Mcustiel\Phiremock\Client\fetchRequest(),
             MethodsEnum::LINK => linkRequest(),
+            MethodsEnum::QUERY => queryRequest(),
         ];
 
         foreach ($shortcuts as $expectedMethod => $shortcut) {

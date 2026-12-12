@@ -161,6 +161,30 @@ class ExpectationCreationCest
         $I->seeResponseCodeIs(404);
     }
 
+    public function createsExpectationWithJsonBody(\ApiTester $I)
+    {
+        $this->_getPhiremockClient()->createExpectation(
+            Phiremock::on(getRequest('/api/users/1'))
+                ->then(
+                    Respond::withStatusCode(200)
+                        ->andJsonBody(['id' => 1, 'name' => 'potato'])
+                        ->andHeader('Content-Type', 'application/json')
+                )
+        );
+
+        $expectations = $this->_getPhiremockClient()->listExpectations();
+        $I->assertCount(1, $expectations);
+        $expectation = $expectations[0];
+        $I->assertSame(
+            '{"id":1,"name":"potato"}',
+            $expectation->getResponse()->getBody()->asString()
+        );
+
+        $I->sendGET('/api/users/1');
+        $I->seeResponseCodeIs(200);
+        $I->seeResponseEquals('{"id":1,"name":"potato"}');
+    }
+
     public function createsCatchAllExpectation(\ApiTester $I)
     {
         $this->_getPhiremockClient()->createExpectation(

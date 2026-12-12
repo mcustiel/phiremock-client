@@ -201,6 +201,7 @@ Expectations are built with `Phiremock::on()` or the `on()` helper function and 
 | `A::optionsRequest()` | `optionsRequest()` |
 | `A::fetchRequest()` | `fetchRequest()` |
 | `A::linkRequest()` | `linkRequest()` |
+| `A::queryRequest()` | `queryRequest()` |
 
 `request()` creates an empty conditions builder. `getRequest($url)` and `deleteRequest($url)` also accept an optional URL. `onGetRequest($url)` and `onDeleteRequest($url)` return an `ExpectationBuilder` directly.
 
@@ -253,6 +254,7 @@ HTTP responses are built with `Respond::withStatusCode()` or the `respond()` hel
 | Method | Effect |
 | --- | --- |
 | `andBody($body)` | Sets the response body. |
+| `andJsonBody($value)` | Sets a JSON response body. Arrays and objects are encoded to JSON. |
 | `andBinaryBody($body)` | Sets a binary response body. |
 | `andHeader($name, $value)` | Adds a response header. |
 | `andDelayInMillis($milliseconds)` | Delays the response. |
@@ -269,6 +271,21 @@ To proxy the request instead of returning a mocked response, use `Proxy::to()` o
 | `Proxy::to($url)` | `proxyTo($url)` | Forwards the request to the given URL. |
 
 Both HTTP and proxied responses support `andDelayInMillis()` and `andSetScenarioStateTo()`.
+
+#### JSON responses
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(getRequest('/api/users/1'))
+        ->then(
+            respond(200)
+                ->andJsonBody(['id' => 1, 'name' => 'potato'])
+                ->andHeader('Content-Type', 'application/json')
+        )
+);
+```
+
+Use `andBody()` when the response body is already encoded as a JSON string.
 
 #### Binary responses
 
