@@ -1,54 +1,76 @@
 # Phiremock Client
 
-Phiremock client provides a nice API to interact with [Phiremock Server](https://github.com/mcustiel/phiremock-server), allowing developers to setup expectations, clear state, scenarios etc. Through a fluent interface.
+Phiremock Client provides a fluent API to interact with [Phiremock Server](https://github.com/mcustiel/phiremock-server). It allows developers to set up expectations, clear state, reset scenarios and verify received requests through a fluent interface.
 
 [![Packagist Version](https://img.shields.io/packagist/v/mcustiel/phiremock-client)](https://packagist.org/packages/mcustiel/phiremock-client)
-[![Build Status](https://scrutinizer-ci.com/g/mcustiel/phiremock-client/badges/build.png?b=master)](https://scrutinizer-ci.com/g/mcustiel/phiremock-client/build-status/master)
-[![Scrutinizer Code Quality](https://scrutinizer-ci.com/g/mcustiel/phiremock-client/badges/quality-score.png?b=master)](https://scrutinizer-ci.com/g/mcustiel/phiremock-client/?branch=master)
+[![CI](https://github.com/mcustiel/phiremock-client/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/mcustiel/phiremock-client/actions/workflows/ci.yml)
 [![Packagist Downloads](https://img.shields.io/packagist/dm/mcustiel/phiremock-client)](https://packagist.org/packages/mcustiel/phiremock-client)
+
+## Requirements
+
+- PHP 8.3 or newer.
+- `ext-json`.
+- Composer.
+- A [PSR-18](https://www.php-fig.org/psr/psr-18/)-compatible HTTP client. Guzzle HTTP Client 8 is used by default; it is optional when a custom client is supplied through the factory.
+
+The current development branch targets Phiremock Server 3.x and Phiremock Common 3.x. Use the client release line that matches the major version of Phiremock Server.
 
 ## Installation
 
-### Default installation through composer
+### Default installation through Composer
 
-This project is published in packagist, so you just need to add it as a dependency in your composer.json:
+This project is published on Packagist. Add it as a development dependency in your `composer.json`:
 
 ```json
     "require-dev": {
-        "mcustiel/phiremock-client": "^2.0",
-        "guzzlehttp/guzzle": "^7.0"
+        "mcustiel/phiremock-client": "^3.0",
+        "guzzlehttp/guzzle": "^8.0"
     }
 ```
-Phiremock Client requires guzzle client v7 to work. This dependency can be avoided and you can choose any psr18-compatible http client and overwrite Phiremock Client's factory to provide it.
 
+Phiremock Client uses Guzzle HTTP Client by default. If you need a different client, provide a PSR-18-compatible implementation through the factory as described below.
+
+**Note:** If version 3.0 is not yet available on Packagist, require the development branch instead: `"mcustiel/phiremock-client": "dev-master"`.
 
 ### Overwriting the factory class
 
-If guzzle client v7 is provided as a dependency no extra configuration is needed. If you want to use a different http client you need to provide it to phiremock client as a psr18-compatible client.
-For instance, if you want to use a different client you need to extend phiremock client's factory class:
+Phiremock Client uses Guzzle HTTP Client by default, so no extra configuration is needed. You can provide a custom PSR-18-compatible client by extending Phiremock Client's factory class. For example, to keep using Guzzle but verify TLS certificates:
 
 ```php
 <?php
 namespace My\Namespace;
 
+use GuzzleHttp\Client as GuzzleClient;
 use Mcustiel\Phiremock\Client\Factory;
-use GuzzleHttp;
 use Psr\Http\Client\ClientInterface;
 
-class FactoryWithGuzzle7 extends Factory
+class FactoryWithCustomClient extends Factory
 {
     public function createRemoteConnection(): ClientInterface
     {
-        return new GuzzleHttp\Client();
+        return new GuzzleClient([
+            'http_errors'     => false,
+            'verify'          => true,
+            'timeout'         => 30,
+            'connect_timeout' => 10,
+        ]);
     }
 }
 ```
-Then use this factory class to create the Phiremock Client Facade.
+
+The `http_errors` option must be `false` so that Phiremock Client can inspect `4xx` and `5xx` responses instead of Guzzle throwing an exception first. A custom PSR-18 client must also return `4xx` and `5xx` responses instead of throwing its own exceptions.
+
+Then use this factory class to create the Phiremock Client facade:
+
+```php
+$phiremockClient = FactoryWithCustomClient::createDefault()->createPhiremockClient('my.phiremock.host', 8080);
+```
 
 ## Usage
 
-### Creating the Client Facade
-Create the Client Facade by requesting it from the factory object:
+### Creating the client facade
+
+Create the client facade by requesting it from the factory object:
 
 ```php
 <?php
@@ -57,13 +79,11 @@ use Mcustiel\Phiremock\Client\Factory;
 $phiremockClient = Factory::createDefault()->createPhiremockClient('my.phiremock.host', 8080);
 ```
 
-Now you can use `$phiremockClient` to access all the configuration options of Phiremock Server. 
+Now you can use `$phiremockClient` to access all the configuration options of Phiremock Server. IPv6 literals are supported as hosts and are bracketed automatically in request URIs.
 
-*Note:* Phiremock will by default listen for http (unsecured) connections.
+### Secure connections
 
-#### Connection to a secure server
-
-If phiremock-server is listening for https connections. You can pass the scheme to use as a third argument:
+If Phiremock Server is listening for HTTPS connections, pass the scheme as a third argument:
 
 ```php
 <?php
@@ -74,7 +94,9 @@ $phiremockClient = Factory::createDefault()->createPhiremockClient('my.phiremock
 
 For convenience, `createSecurePhiremockClient('my.phiremock.host', 8443)` is equivalent to passing `'https'` as the scheme.
 
-### Expectation creation
+**Note:** The bundled default HTTP client uses `verify => false`, so it does not verify TLS certificates. This is convenient for the self-signed certificates commonly used in tests, but you should supply a custom client with `verify => true` when certificate validation is required. The default client uses a 30-second request timeout and a 10-second connection timeout.
+
+### Creating expectations
 
 ```php
 <?php
@@ -100,17 +122,15 @@ $phiremockClient->createExpectation(
 
 ```
 
-Also a cleaner/shorter way to create expectations is provided by using helper functions:
+A cleaner and shorter way to create expectations is also provided through helper functions:
 
 ```php
 <?php
-use Mcustiel\Phiremock\Client\Phiremock;
 use function Mcustiel\Phiremock\Client\contains;
 use function Mcustiel\Phiremock\Client\getRequest;
 use function Mcustiel\Phiremock\Client\isEqualTo;
-use function Mcustiel\Phiremock\Client\request;
-use function Mcustiel\Phiremock\Client\respond;
 use function Mcustiel\Phiremock\Client\on;
+use function Mcustiel\Phiremock\Client\respond;
 use Mcustiel\Phiremock\Domain\Options\Priority;
 // ...
 $phiremockClient->createExpectation(
@@ -126,20 +146,195 @@ $phiremockClient->createExpectation(
     )->setPriority(new Priority(5))
 );
 ```
-This code is equivalent to the one in the previous example.
 
-You can see the list of shortcuts here: https://github.com/mcustiel/phiremock-client/blob/master/src/helper_functions.php
+This code is equivalent to the previous example.
+
+The examples in the following sections use the helper functions. Import them from `Mcustiel\Phiremock\Client` with `use function`, as shown above.
+
+### Request conditions
+
+Expectations are built with `Phiremock::on()` or the `on()` helper function and a conditions builder. The following conditions are available:
+
+| Method | Matches |
+| --- | --- |
+| `andMethod($matcher)` | HTTP method. Use `Is::sameStringAs()` or `Is::matching()`. |
+| `andUrl($matcher)` | Request URL. |
+| `andBody($matcher)` | Request body. |
+| `andBinaryBody($matcher)` | Binary request body. Only `Is::equalTo()` is allowed. |
+| `andHeader($name, $matcher)` | Header value. |
+| `andFormField($name, $matcher)` | Form field value. |
+| `andJsonPath($path, $matcher)` | Value at a JSON path in the request body. |
+| `andScenarioState($scenario, $state)` | Current scenario state. |
+
+#### Matchers
+
+| Matcher | Helper function | Matches |
+| --- | --- | --- |
+| `Is::equalTo($value)` | `isEqualTo($value)` | Strict equality, case-sensitive. |
+| `Is::sameStringAs($value)` | `isSameStringAs($value)` | String equality, case-insensitive. |
+| `Is::containing($value)` | `contains($value)` | Substring, case-sensitive. |
+| `Is::matching($pattern)` | `matchesRegex($pattern)` | PCRE regular expression. |
+| `Is::sameJsonObjectAs($value)` | `isSameJsonAs($value)` | Structural JSON equality. |
+
+`Is::sameJsonObjectAs()` and `isSameJsonAs()` accept either a JSON string or a PHP value that is encoded to JSON.
+
+#### Request shortcuts
+
+`A` and the helper functions provide shortcuts for the supported HTTP methods:
+
+| Builder | Helper function |
+| --- | --- |
+| `A::getRequest()` | `getRequest()` |
+| `A::postRequest()` | `postRequest()` |
+| `A::putRequest()` | `putRequest()` |
+| `A::deleteRequest()` | `deleteRequest()` |
+| `A::patchRequest()` | `patchRequest()` |
+| `A::headRequest()` | `headRequest()` |
+| `A::optionsRequest()` | `optionsRequest()` |
+| `A::fetchRequest()` | `fetchRequest()` |
+| `A::linkRequest()` | `linkRequest()` |
+
+`request()` creates an empty conditions builder. `getRequest($url)` and `deleteRequest($url)` also accept an optional URL. `onGetRequest($url)` and `onDeleteRequest($url)` return an `ExpectationBuilder` directly.
+
+`Phiremock::onRequest($method, $url)` is a static shortcut that returns an `ExpectationBuilder` for the given method and URL.
+
+#### JSON path conditions
+
+`andJsonPath()` inspects values inside a JSON request body without requiring the whole body to match:
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(
+        A::postRequest()
+            ->andUrl(Is::equalTo('/api/users'))
+            ->andJsonPath('user.id', Is::equalTo('123'))
+    )->thenRespond(201, 'Created')
+);
+```
+
+#### Binary request bodies
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(
+        A::postRequest()
+            ->andUrl(Is::equalTo('/upload'))
+            ->andBinaryBody(Is::equalTo($binaryContents))
+    )->thenRespond(204, '')
+);
+```
+
+### Responses
+
+HTTP responses are built with `Respond::withStatusCode()` or the `respond()` helper:
+
+| Method | Effect |
+| --- | --- |
+| `andBody($body)` | Sets the response body. |
+| `andBinaryBody($body)` | Sets a binary response body. |
+| `andHeader($name, $value)` | Adds a response header. |
+| `andDelayInMillis($milliseconds)` | Delays the response. |
+| `andSetScenarioStateTo($state)` | Changes the scenario state after the expectation matches. |
+
+`andSetScenarioStateTo()` requires a scenario name and current state, so combine it with `andScenarioState()` in the request conditions.
+
+`thenRespond($statusCode, $body)` is a shortcut for `then(respond($statusCode)->andBody($body))`.
+
+To proxy the request instead of returning a mocked response, use `Proxy::to()` or the `proxyTo()` helper:
+
+| Builder | Helper function | Effect |
+| --- | --- | --- |
+| `Proxy::to($url)` | `proxyTo($url)` | Forwards the request to the given URL. |
+
+Both HTTP and proxied responses support `andDelayInMillis()` and `andSetScenarioStateTo()`.
+
+#### Binary responses
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(getRequest('/image'))
+        ->then(
+            respond(200)
+                ->andBinaryBody($imageContents)
+                ->andHeader('Content-Type', 'image/png')
+        )
+);
+```
+
+#### Delayed responses
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(getRequest('/slow'))
+        ->then(
+            respond(200)
+                ->andBody('slow response')
+                ->andDelayInMillis(3000)
+        )
+);
+```
+
+#### Proxied responses
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(getRequest('/proxy'))
+        ->then(proxyTo('https://real.service/some/path'))
+);
+```
+
+#### Scenario state transitions
+
+```php
+$phiremockClient->createExpectation(
+    Phiremock::on(
+        getRequest('/login')
+            ->andScenarioState('login', 'Scenario.START')
+    )->then(
+        respond(200)
+            ->andBody('Welcome')
+            ->andSetScenarioStateTo('loggedIn')
+    )
+);
+```
 
 ### Listing created expectations
-The `listExpecatations` method returns an array of instances of the Expectation class containing all the current expectations checked by Phiremock Server.
+
+The `listExpectations()` method returns an array of `Expectation` instances containing all the expectations currently configured in Phiremock Server:
 
 ```php
 <?php
 $expectations = $phiremockClient->listExpectations();
 ```
 
+### Creating expectations from JSON
+
+Use `createExpectationFromJson()` to send an expectation in its JSON form:
+
+```php
+<?php
+$json = <<<'JSON'
+{
+    "version": "2",
+    "on": {
+        "method": { "isSameString": "GET" },
+        "url": { "isEqualTo": "/potato" }
+    },
+    "then": {
+        "response": {
+            "statusCode": 200,
+            "body": "ok"
+        }
+    }
+}
+JSON;
+
+$phiremockClient->createExpectationFromJson($json);
+```
+
 ### Clear all configured expectations
-This will remove all expectations checked, causing Phiremock Server to return 404 for every non-phiremock-api request.
+
+This removes all configured expectations, causing Phiremock Server to return 404 for every request that is not part of the Phiremock API:
 
 ```php
 <?php
@@ -147,61 +342,62 @@ $phiremockClient->clearExpectations();
 ```
 
 ### List requests received by Phiremock
-Use this method to get a list of decoded request objects (stdClass instances) received by Phiremock Server.
 
-Lists all requests:
-
-```php
-<?php
-$phiremockClient->listExecutions();
-```
-
-Lists requests matching condition:
+Use `listExecutions()` to get the requests received by Phiremock Server. Each entry is a `stdClass` object with `method`, `url`, `headers`, `cookies` and `body` properties:
 
 ```php
 <?php
-$phiremockClient->listExecutions(getRequest()->andUrl(isEqualTo('/test')));
+use function Mcustiel\Phiremock\Client\getRequest;
+use function Mcustiel\Phiremock\Client\isEqualTo;
+
+$requests = $phiremockClient->listExecutions();
+$matchingRequests = $phiremockClient->listExecutions(
+    getRequest()->andUrl(isEqualTo('/test'))
+);
 ```
 
-**Note:** Phiremock's API request are excluded from this list.
+**Note:** Phiremock's API requests are excluded from this list.
 
 ### Count requests received by Phiremock
-Provides an integer >= 0 representing the amount of requests received by Phiremock Server.
 
-Count all requests:
-
-```php
-<?php
-$phiremockClient->countExecutions();
-```
-
-Count requests matching condition:
+`countExecutions()` returns an integer greater than or equal to `0`:
 
 ```php
 <?php
-$phiremockClient->countExecutions(getRequest()->andUrl(isEqualTo('/test')));
+use function Mcustiel\Phiremock\Client\getRequest;
+use function Mcustiel\Phiremock\Client\isEqualTo;
+
+$count = $phiremockClient->countExecutions();
+$matchingCount = $phiremockClient->countExecutions(
+    getRequest()->andUrl(isEqualTo('/test'))
+);
 ```
 
-**Note:** Phiremock's API request are excluded from this list.
+**Note:** Phiremock's API requests are excluded from this count.
 
 ### Clear stored requests
-This will clean the list of requests saved on Phiremock Server and resets the counter to 0. 
+
+`clearRequests()` clears the list of requests stored in Phiremock Server and resets the counter to 0:
 
 ```php
 <?php
 $phiremockClient->clearRequests();
 ```
 
-### Set Scenario State
-Force a scenario to have certain state on Phiremock Server.
+`resetRequestsCounter()` is an alias of `clearRequests()`.
+
+### Set scenario state
+
+`setScenarioState()` forces a scenario to have a certain state in Phiremock Server:
 
 ```php
 <?php
 $phiremockClient->setScenarioState('myScenario', 'loginExecuted');
 ```
 
-### Reset Scenarios States
-Reset all scenarios to the initial state (Scenario.START).
+### Reset scenario states
+
+`resetScenarios()` resets all scenarios to the initial state (`Scenario.START`):
 
 ```php
 <?php
@@ -209,7 +405,9 @@ $phiremockClient->resetScenarios();
 ```
 
 ### Reset all
-Sets Phiremock Server to its initial state. This will cause Phiremock Server to:
+
+`reset()` sets Phiremock Server to its initial state. This causes Phiremock Server to:
+
 1. clear all expectations.
 2. clear the stored requests.
 3. reset all the scenarios.
@@ -220,23 +418,68 @@ Sets Phiremock Server to its initial state. This will cause Phiremock Server to:
 $phiremockClient->reset();
 ```
 
+## Error handling
+
+Methods that change Phiremock state return `void`. `listExpectations()` returns an array of `Expectation` objects, `listExecutions()` returns an array of `stdClass` objects, and `countExecutions()` returns an `int`.
+
+When Phiremock Server returns an unexpected status code or a malformed JSON response, the client throws a `RuntimeException`. Transport failures are reported through the PSR-18 `ClientExceptionInterface`. Invalid domain values, such as an invalid host, an out-of-range port, an invalid scheme or a negative delay, throw `InvalidArgumentException`.
+
 ## Appendix
 
-### See also:
+### See also
 
 * Phiremock Server: https://github.com/mcustiel/phiremock-server
+* Phiremock Common: https://github.com/mcustiel/phiremock-common
 * Phiremock Codeception Module: https://github.com/mcustiel/phiremock-codeception-module
 * Examples in tests: https://github.com/mcustiel/phiremock-client/tree/master/tests/acceptance/api
 
-### Contributing:
+### Contributing
 
-Just submit a pull request. Don't forget to run tests and php-cs-fixer first and write documentation.
+Pull requests are welcome. Please run the tests and the coding standard fixer before submitting a change, and update this documentation when you change the public behavior.
 
-### Thanks to:
+### Development
+
+Clone the repository and install the dependencies:
+
+```bash
+composer install
+```
+
+Run the unit tests:
+
+```bash
+vendor/bin/phpunit
+```
+
+Run the acceptance suite:
+
+```bash
+vendor/bin/codecept run
+```
+
+The complete suite, including the HTTPS acceptance tests, is run by:
+
+```bash
+./run-tests.sh
+```
+
+`run-tests.sh` generates a self-signed certificate when needed and runs PHPUnit plus the HTTP and HTTPS Codeception suites. CI runs on PHP 8.3 to 8.6 and checks the coding standard with PHP-CS-Fixer.
+
+The project follows the coding standard configured in `.php-cs-fixer.dist.php`. If you have PHP-CS-Fixer installed, run:
+
+```bash
+php-cs-fixer fix
+```
+
+### Thanks to
 
 * Denis Rudoi ([@drudoi](https://github.com/drudoi))
 * Henrik Schmidt ([@mrIncompetent](https://github.com/mrIncompetent))
 * Nils Gajsek ([@linslin](https://github.com/linslin))
 * Florian Levis ([@Gounlaf](https://github.com/Gounlaf))
 
-And [everyone](https://github.com/mcustiel/phiremock/graphs/contributors) who submitted their Pull Requests.
+And [everyone](https://github.com/mcustiel/phiremock-client/graphs/contributors) who submitted pull requests.
+
+## License
+
+Phiremock Client is released under the GPL-3.0-or-later license. See [LICENSE](LICENSE) for the full text.

@@ -84,7 +84,7 @@ class ConditionsBuilderTest extends TestCase
         $this->assertSame('potatoScenarioName', $result->getScenarioName()->asString());
     }
 
-    public function testCreatesARequestExpectationWithJsonPath(): void 
+    public function testCreatesARequestExpectationWithJsonPath(): void
     {
         $this->builder = new ConditionsBuilder();
         $this->builder
@@ -112,8 +112,8 @@ class ConditionsBuilderTest extends TestCase
             $count++;
         }
 
-        $this->assertEquals(3, $count);
-        $this->assertEquals([
+        $this->assertSame(3, $count);
+        $this->assertSame([
             'user.id' => [
                 'matcher' => MatchersEnum::EQUAL_TO,
                 'value' => '123'

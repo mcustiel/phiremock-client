@@ -181,10 +181,10 @@ class ExpectationCreationCest
         $expectations = $this->_getPhiremockClient()->listExpectations();
         $I->assertCount(1, $expectations);
         $expectation = $expectations[0];
-        
+
         $I->assertSame('2', $expectation->getVersion()->asString());
         $I->assertTrue($expectation->getRequest()->hasJsonPath());
-        
+
         $jsonPaths = $expectation->getRequest()->getJsonPath();
         $I->assertCount(3, $jsonPaths);
 
@@ -262,7 +262,7 @@ class ExpectationCreationCest
         if ($expectation->getRequest()->hasJsonPath()) {
             $jsonPaths = $expectation->getRequest()->getJsonPath();
             $jsonPathArray = iterator_to_array($jsonPaths);
-            
+
             foreach ($jsonPathArray as $pathName => $pathCondition) {
                 // Проверяем что путь и значение соответствуют ожидаемым
                 if ($pathName->asString() === 'user.id') {
