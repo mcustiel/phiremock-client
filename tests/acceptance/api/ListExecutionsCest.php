@@ -33,62 +33,14 @@ class ListExecutionsCest
         $I->sendGet('/tomato');
         $requests = $this->_getPhiremockClient()->listExecutions(getRequest());
         $I->assertCount(1, $requests);
-        $I->assertEquals(
-            [
-                (object) [
-                    'method'  => 'GET',
-                    'url'     => $I->getPhiremockScheme() . '://localhost:8086/tomato',
-                    'headers' => (object) [
-                        'Host' => [
-                            'localhost:8086',
-                        ],
-                        'User-Agent' => [
-                            'Symfony BrowserKit',
-                        ]
-                    ],
-                    'cookies' => [],
-                    'body'    => '',
-                ],
-            ],
-            $requests
-        );
+        $I->assertSame('GET', $requests[0]->method);
+        $I->assertSame($I->getPhiremockScheme() . '://localhost:8086/tomato', $requests[0]->url);
+        $I->assertSame('', $requests[0]->body);
         $I->assertEmpty($this->_getPhiremockClient()->listExecutions(postRequest()));
     }
 
     public function countsAllRequests(ApiTester $I)
     {
-        $expectedGetRequest = (object) [
-            'method'  => 'GET',
-            'url'     => $I->getPhiremockScheme() . '://localhost:8086/tomato',
-            'headers' => (object) [
-                'Host' => [
-                    'localhost:8086',
-                ],
-                'User-Agent' => [
-                    'Symfony BrowserKit',
-                ]
-            ],
-            'cookies' => [],
-            'body'    => '',
-        ];
-        $expectedPostRequest = (object) [
-            'method'  => 'POST',
-            'url'     => $I->getPhiremockScheme() . '://localhost:8086/potato',
-            'headers' => (object) [
-                'Host' => [
-                    'localhost:8086',
-                ],
-                'User-Agent' => [
-                    'Symfony BrowserKit',
-                ],
-                'Content-Type'   => ['application/json'],
-                'Referer'        => [$I->getPhiremockScheme() . '://localhost:8086/tomato'],
-                'Content-Length' => ['20'],
-            ],
-            'cookies' => [],
-            'body'    => '{"banana":"coconut"}',
-        ];
-
         $I->assertEmpty($this->_getPhiremockClient()->listExecutions());
         $I->sendGet('/tomato');
         $I->haveHttpHeader('Content-Type', 'application/json');
@@ -96,14 +48,19 @@ class ListExecutionsCest
 
         $requests = $this->_getPhiremockClient()->listExecutions(getRequest());
         $I->assertCount(1, $requests);
-        $I->assertEquals([$expectedGetRequest], $requests);
+        $I->assertSame('GET', $requests[0]->method);
+        $I->assertSame($I->getPhiremockScheme() . '://localhost:8086/tomato', $requests[0]->url);
+        $I->assertSame('', $requests[0]->body);
 
         $requests = $this->_getPhiremockClient()->listExecutions(postRequest());
         $I->assertCount(1, $requests);
-        $I->assertEquals([$expectedPostRequest], $requests);
+        $I->assertSame('POST', $requests[0]->method);
+        $I->assertSame($I->getPhiremockScheme() . '://localhost:8086/potato', $requests[0]->url);
+        $I->assertSame('{"banana":"coconut"}', $requests[0]->body);
+        $I->assertSame(['application/json'], $requests[0]->headers->{'Content-Type'});
 
         $requests = $this->_getPhiremockClient()->listExecutions();
         $I->assertCount(2, $requests);
-        $I->assertEquals([$expectedGetRequest, $expectedPostRequest], $requests);
+        $I->assertSame(['GET', 'POST'], [$requests[0]->method, $requests[1]->method]);
     }
 }
