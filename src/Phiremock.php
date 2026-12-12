@@ -47,6 +47,8 @@ class Phiremock
     const API_SCENARIOS_URL = '/__phiremock/scenarios';
     const API_RESET_URL = '/__phiremock/reset';
 
+    private const MAX_RESPONSE_EXCERPT_LENGTH = 500;
+
     /** @var ClientInterface */
     private $connection;
 
@@ -318,17 +320,44 @@ class Phiremock
     private function ensureIsExpectedResponse(int $statusCode, ResponseInterface $response): void
     {
         $responseStatusCode = $response->getStatusCode();
-        if ($responseStatusCode !== $statusCode) {
-            if ($responseStatusCode >= 500) {
-                $errors = json_decode($response->getBody()->__toString(), true)['details'];
-
-                throw new RuntimeException('An error occurred creating the expectation: ' . ($errors ? var_export($errors, true) : '') . $response->getBody()->__toString());
-            }
-
-            if ($responseStatusCode >= 400) {
-                throw new RuntimeException('Request error while creating the expectation');
-            }
-            throw new RuntimeException('Unexpected response while creating the expectation');
+        if ($responseStatusCode === $statusCode) {
+            return;
         }
+
+        $body = $response->getBody()->__toString();
+
+        if ($responseStatusCode >= 500) {
+            $decodedBody = json_decode($body, true);
+            $details = is_array($decodedBody) && array_key_exists('details', $decodedBody)
+                ? substr(var_export($decodedBody['details'], true), 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                : '';
+
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s%s',
+                    $responseStatusCode,
+                    $details,
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                )
+            );
+        }
+
+        if ($responseStatusCode >= 400) {
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s',
+                    $responseStatusCode,
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                )
+            );
+        }
+
+        throw new RuntimeException(
+            sprintf(
+                'Unexpected response with status %d while calling Phiremock: %s',
+                $responseStatusCode,
+                substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+            )
+        );
     }
 }
