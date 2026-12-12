@@ -38,6 +38,7 @@ class HttpResponseBuilderTest extends TestCase
         $this->assertSame(503, $response->getStatusCode()->asInt());
         $this->assertSame('', $response->getBody()->asString());
         $this->assertFalse($response->hasDelayMillis());
+        $this->assertFalse($response->hasNewScenarioState());
         $this->assertTrue($response->getHeaders()->isEmpty());
     }
 

@@ -18,6 +18,7 @@
 
 namespace Mcustiel\Phiremock\Client;
 
+use JsonException;
 use Laminas\Diactoros\Request as PsrRequest;
 use Laminas\Diactoros\Uri;
 use Mcustiel\Phiremock\Client\Connection\Host;
@@ -46,6 +47,8 @@ class Phiremock
     const API_EXECUTIONS_URL = '/__phiremock/executions';
     const API_SCENARIOS_URL = '/__phiremock/scenarios';
     const API_RESET_URL = '/__phiremock/reset';
+
+    private const MAX_RESPONSE_EXCERPT_LENGTH = 500;
 
     /** @var ClientInterface */
     private $connection;
@@ -92,10 +95,7 @@ class Phiremock
      */
     public function createExpectation(Expectation $expectation): void
     {
-        $body = @json_encode($this->expectationToArrayConverter->convert($expectation));
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new RuntimeException('Error generating json body for request: ' . json_last_error_msg());
-        }
+        $body = $this->encodeJson($this->expectationToArrayConverter->convert($expectation));
         $this->createExpectationFromJson($body);
     }
 
@@ -150,10 +150,16 @@ class Phiremock
 
         $this->ensureIsExpectedResponse(200, $response);
 
-        $arraysList = json_decode($response->getBody()->__toString(), true);
+        $arraysList = $this->decodeJsonResponse($response, 'list expectations', true, true);
+        if (!is_array($arraysList)) {
+            throw new RuntimeException('Unexpected response while listing expectations: expected a JSON array of expectations');
+        }
         $expectationsList = [];
 
         foreach ($arraysList as $expectationArray) {
+            if (!is_array($expectationArray)) {
+                throw new RuntimeException('Unexpected response while listing expectations: expected a JSON array of expectations');
+            }
             $expectationsList[] = $this->arrayToExpectationConverter
                 ->convert($expectationArray);
         }
@@ -178,7 +184,7 @@ class Phiremock
                 null,
                 new Version('2')
             );
-            $jsonBody = json_encode($this->expectationToArrayConverter->convert($expectation));
+            $jsonBody = $this->encodeJson($this->expectationToArrayConverter->convert($expectation));
             $request = $request->withBody(
                 new StringStream(
                     $jsonBody
@@ -189,7 +195,11 @@ class Phiremock
         $response = $this->connection->sendRequest($request);
 
         $this->ensureIsExpectedResponse(200, $response);
-        $json = json_decode($response->getBody()->__toString());
+        $json = $this->decodeJsonResponse($response, 'count executions', false);
+
+        if (!is_object($json) || !property_exists($json, 'count') || !is_int($json->count)) {
+            throw new RuntimeException('Unexpected response while counting executions: expected an integer "count" value');
+        }
 
         return $json->count;
     }
@@ -214,14 +224,18 @@ class Phiremock
             );
             $request = $request->withBody(
                 new StringStream(
-                    json_encode($this->expectationToArrayConverter->convert($expectation))
+                    $this->encodeJson($this->expectationToArrayConverter->convert($expectation))
                 )
             );
         }
 
         $response = $this->connection->sendRequest($request);
         $this->ensureIsExpectedResponse(200, $response);
-        return json_decode($response->getBody()->__toString());
+        $executions = $this->decodeJsonResponse($response, 'list executions', false);
+        if (!is_array($executions)) {
+            throw new RuntimeException('Unexpected response while listing executions: expected a JSON array');
+        }
+        return $executions;
     }
 
     /**
@@ -241,7 +255,7 @@ class Phiremock
             ->withHeader('Content-Type', 'application/json')
             ->withBody(
                 new StringStream(
-                    json_encode(
+                    $this->encodeJson(
                         $this->scenarioStateInfoToArrayConverter->convert($scenarioStateInfo)
                     )
                 )
@@ -304,27 +318,108 @@ class Phiremock
 
     private function createBaseUri(): Uri
     {
+        $host = $this->host->asString();
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            $host = '[' . $host . ']';
+        }
+
         return (new Uri())
             ->withScheme($this->scheme->asString())
-            ->withHost($this->host->asString())
+            ->withHost($host)
             ->withPort($this->port->asInt());
+    }
+
+    /** @throws RuntimeException */
+    private function encodeJson(mixed $data): string
+    {
+        $json = json_encode($data);
+        if ($json === false) {
+            throw new RuntimeException('Error generating json body for request: ' . json_last_error_msg());
+        }
+
+        return $json;
+    }
+
+    private function decodeJsonResponse(
+        ResponseInterface $response,
+        string $operation,
+        bool $associative = true,
+        bool $requireArrayRoot = false
+    ): mixed {
+        $body = $response->getBody()->__toString();
+        try {
+            $decoded = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+            if ($requireArrayRoot && !is_array($decoded)) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Invalid JSON response while trying to %s: expected a JSON array. Body: %s',
+                        $operation,
+                        substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                    )
+                );
+            }
+
+            if ($associative) {
+                return json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            }
+
+            return $decoded;
+        } catch (JsonException $exception) {
+            throw new RuntimeException(
+                sprintf(
+                    'Invalid JSON response while trying to %s: %s. Body: %s',
+                    $operation,
+                    $exception->getMessage(),
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                ),
+                0,
+                $exception
+            );
+        }
     }
 
     /** @throws RuntimeException */
     private function ensureIsExpectedResponse(int $statusCode, ResponseInterface $response): void
     {
         $responseStatusCode = $response->getStatusCode();
-        if ($responseStatusCode !== $statusCode) {
-            if ($responseStatusCode >= 500) {
-                $errors = json_decode($response->getBody()->__toString(), true)['details'];
-
-                throw new RuntimeException('An error occurred creating the expectation: ' . ($errors ? var_export($errors, true) : '') . $response->getBody()->__toString());
-            }
-
-            if ($responseStatusCode >= 400) {
-                throw new RuntimeException('Request error while creating the expectation');
-            }
-            throw new RuntimeException('Unexpected response while creating the expectation');
+        if ($responseStatusCode === $statusCode) {
+            return;
         }
+
+        $body = $response->getBody()->__toString();
+
+        if ($responseStatusCode >= 500) {
+            $decodedBody = json_decode($body, true);
+            $details = is_array($decodedBody) && array_key_exists('details', $decodedBody)
+                ? substr(var_export($decodedBody['details'], true), 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                : '';
+
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s%s',
+                    $responseStatusCode,
+                    $details,
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                )
+            );
+        }
+
+        if ($responseStatusCode >= 400) {
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s',
+                    $responseStatusCode,
+                    substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+                )
+            );
+        }
+
+        throw new RuntimeException(
+            sprintf(
+                'Unexpected response with status %d while calling Phiremock: %s',
+                $responseStatusCode,
+                substr($body, 0, self::MAX_RESPONSE_EXCERPT_LENGTH)
+            )
+        );
     }
 }
