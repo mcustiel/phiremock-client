@@ -305,17 +305,44 @@ class Phiremock
     private function ensureIsExpectedResponse(int $statusCode, ResponseInterface $response): void
     {
         $responseStatusCode = $response->getStatusCode();
-        if ($responseStatusCode !== $statusCode) {
-            if ($responseStatusCode >= 500) {
-                $errors = json_decode($response->getBody()->__toString(), true)['details'];
-
-                throw new RuntimeException('An error occurred creating the expectation: ' . ($errors ? var_export($errors, true) : '') . $response->getBody()->__toString());
-            }
-
-            if ($responseStatusCode >= 400) {
-                throw new RuntimeException('Request error while creating the expectation');
-            }
-            throw new RuntimeException('Unexpected response while creating the expectation');
+        if ($responseStatusCode === $statusCode) {
+            return;
         }
+
+        $body = $response->getBody()->__toString();
+
+        if ($responseStatusCode >= 500) {
+            $decodedBody = json_decode($body, true);
+            $details = is_array($decodedBody) && array_key_exists('details', $decodedBody)
+                ? var_export($decodedBody['details'], true)
+                : '';
+
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s%s',
+                    $responseStatusCode,
+                    $details,
+                    substr($body, 0, 500)
+                )
+            );
+        }
+
+        if ($responseStatusCode >= 400) {
+            throw new RuntimeException(
+                sprintf(
+                    'Phiremock request failed with status %d: %s',
+                    $responseStatusCode,
+                    substr($body, 0, 500)
+                )
+            );
+        }
+
+        throw new RuntimeException(
+            sprintf(
+                'Unexpected response with status %d while calling Phiremock: %s',
+                $responseStatusCode,
+                substr($body, 0, 500)
+            )
+        );
     }
 }
